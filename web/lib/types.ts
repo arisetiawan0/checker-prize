@@ -1,6 +1,6 @@
 /* Tipe data kontrak API — sesuai PRD §8, model spreadsheet promo multi-tab */
 
-export type PromoTab = "promo" | "only-reguler" | "only-flash" | "lt-pro";
+export type PromoTab = "promo" | "promo-10" | "only-reguler" | "only-flash" | "lt-pro";
 
 export interface FlashSale {
   active: true;
@@ -23,7 +23,10 @@ export interface EventInfo {
   status: "before" | "live" | "after";
   start: string;
   end: string;
-  /** jadwal sesi flash harian, mis. ["12:00–13:00", "15:00–16:00", "18:30–19:30"] */
+  /**
+   * mode sessions = daftar jam ["12:00–13:00", …];
+   * mode brand = ringkasan per-brand ["G2G 10:00–12:00", …, "Brand lain Sepanjang event"]
+   */
   sessions?: string[];
 }
 
@@ -45,6 +48,11 @@ export interface PriceResponse {
   flash_upcoming_start: string | null;
   /** harga flash terjadwal di spreadsheet (bisa beda dgn flash_upcoming saat event belum mulai) */
   flash_scheduled_price: number | null;
+  /**
+   * mode brand: jadwal flash milik produk ini ("G2G · 10:00–12:00"),
+   * null bila mode sessions / tidak terdeteksi brand-nya
+   */
+  flash_brand: { brand: string; time: string } | null;
   /** khusus LT PRO: jadwal harga promo per tier tanggal, berurutan; `active` = sedang berlaku */
   price_schedule: Array<{ disc: number; price: number; start: string; end: string; active: boolean }>;
   /** harga efektif sekarang */

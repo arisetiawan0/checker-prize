@@ -25,20 +25,23 @@ import { tryLoadSheetRows } from "./sheets";
 import {
   EVENT_END_MS,
   EVENT_START_MS,
-  FLASH_SESSIONS,
+  BRAND_FLASH_SCHEDULE,
+  flashScheduleLabels,
+  brandWindowFor,
+  nextSessionFor,
+  sessionAtFor,
+  sessionEndMsFor,
   eventStatus,
   isoWita,
-  nextSession,
-  sessionAt,
-  sessionEndMs,
   witaOffset,
   type EventStatus as EventStatusType
 } from "./promo-config";
 
-export type PromoTab = "promo" | "only-reguler" | "only-flash" | "lt-pro";
+export type PromoTab = "promo" | "promo-10" | "only-reguler" | "only-flash" | "lt-pro";
 
 export const PROMO_TAB_LABEL: Record<PromoTab, string> = {
-  "promo": "SKU Promo",
+  "promo": "Reguler & Flash Sale",
+  "promo-10": "Disc 10% Reguler",
   "only-reguler": "Only Disc Reguler",
   "only-flash": "Only Flash Sale",
   "lt-pro": "LT Pro"
@@ -278,9 +281,10 @@ export function resolvePrice(
   if (base.promo_status !== "live") return base;
 
   // 1) sesi flash berjalan + produk punya disc flash
-  const session = sessionAt(nowMs);
+  //    (mode brand: sesi mengikuti jadwal brand produk, bukan global)
+  const session = sessionAtFor(promo.nama, nowMs);
   if (session && promo.harga_flash_diskon && promo.harga_flash_diskon < harga_jual) {
-    const endMs = sessionEndMs(session, nowMs);
+    const endMs = sessionEndMsFor(session, nowMs);
     base.kind = "flash";
     base.price = promo.harga_flash_diskon;
     base.discount_percent = promo.disc_flash ?? persen(harga_jual, promo.harga_flash_diskon);
@@ -296,7 +300,7 @@ export function resolvePrice(
 
   // 2) di luar sesi tapi produk hanya punya flash → info sesi berikutnya
   if (!promo.harga_reguler_diskon && promo.harga_flash_diskon) {
-    const next = nextSession(nowMs);
+    const next = nextSessionFor(promo.nama, nowMs);
     if (next) {
       base.flash_upcoming = true;
       base.flash_upcoming_price = promo.harga_flash_diskon;
@@ -389,9 +393,18 @@ export function buildPricePayload(
       status: r.promo_status,
       start: isoWita(EVENT_START_MS),
       end: isoWita(EVENT_END_MS),
-      /** jadwal sesi flash harian (untuk tampilan saat flash belum aktif) */
-      sessions: FLASH_SESSIONS.map((s) => s.label)
+      /** jadwal sesi flash untuk tampilan (mode brand: ringkasan per-brand) */
+      sessions: flashScheduleLabels()
     },
+    /**
+     * mode brand: jadwal flash milik produk ini — null bila tidak ada
+     * (brand tak terdaftar & tanpa kelompok "Brand lain", atau mode sessions)
+     */
+    flash_brand: (() => {
+      const w = brandWindowFor(promo?.nama ?? "");
+      if (!w) return null;
+      return { brand: w.label, time: w.window.label };
+    })(),
     data_updated_at: isoWita(updatedAtMs),
     data_updated_hhmm: witaOffset(new Date(updatedAtMs)).split(" ")[1]
   };

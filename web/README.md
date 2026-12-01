@@ -26,7 +26,7 @@ web/
 │       ├── price/route.ts     # GET /api/price?code=  → 200 | 404 PRODUCT_NOT_FOUND (PRD §8)
 │       └── search/route.ts    # GET /api/search?q=    → maks 20 hasil
 ├── lib/
-│   ├── promo-config.ts [SERVER] # jadwal event + sesi flash sale WITA (env: EVENT_*, FLASH_SESSIONS)
+│   ├── promo-config.ts [SERVER] # jadwal event + sesi flash (global / per-brand via env: EVENT_*, FLASH_*)
 │   ├── sheets.ts      [SERVER]  # Service Account → values:batchGet 4 tab promo + master POS
 │   ├── catalog.ts     [SERVER]  # katalog (Map barcode→promo/master) + cache TTL 45 dtk + resolvePrice
 │   ├── types.ts                 # kontrak API bersama
@@ -69,14 +69,16 @@ node --test ../tools/catalog-lookup.test.cjs
 
 ## Sumber data: spreadsheet promo multi-tab
 
-Satu spreadsheet (id di `SPREADSHEET_ID`), 4 tab produk + master POS tersisip kolom N–Q:
+Satu spreadsheet (id di `SPREADSHEET_ID`), tab produk + master POS tersisip kolom N–Q.
+Tab `SHEET_TAB_LT_PRO` opsional — kalau tidak ada di spreadsheet, otomatis dilewati.
 
 | Tab (env) | Kolom |
 |---|---|
-| `SHEET_TAB_PROMO` (SKU PROMO) | BARCODE, NAMA, H. JUAL, DISC REGULER, H. DISC REGULER, DISC FLASH SALE, H. DISC FLASH SALE, PARETO |
+| `SHEET_TAB_PROMO` (REGULER & FLASH SALE) | BARCODE, NAMA, H. JUAL, DISC REGULER, H. DISC REGULER, DISC FLASH SALE, H. DISC FLASH SALE, PARETO |
+| `SHEET_TAB_PROMO_10` (DISC 10% REGULER) | struktur sama dgn tab utama |
 | `SHEET_TAB_ONLY_REGULER` | sama, kolom flash kosong |
 | `SHEET_TAB_ONLY_FLASH` | sama, kolom reguler kosong |
-| `SHEET_TAB_LT_PRO` | DIS (5-7 NOVEMBER) / DIS (8 NOVEMBER) — tier per tanggal |
+| `SHEET_TAB_LT_PRO` (opsional) | DIS (5-7 NOVEMBER) / DIS (8 NOVEMBER) — tier per tanggal |
 
 Satu panggilan `values:batchGet` per refresh. Parser menerima format sel Indonesia
 (`"34.000"`, `"Rp 29.900,00"`, `"15%"`, `"-"`). Barang non-promo tetap dikenali dari
@@ -87,7 +89,10 @@ master POS dan ditampilkan "Harga Normal · Non-Promo".
 1. Buat service account read-only, share spreadsheet ke email SA (role Viewer).
 2. Isi `SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` di `.env.local`
    (lihat `.env.example`). Sesuaikan nama tab bila berbeda.
-3. Jadwal event/sesi: `EVENT_START`, `EVENT_END`, `FLASH_SESSIONS` — tanpa deploy ulang.
+3. Jadwal event: `EVENT_START`, `EVENT_END` — tanpa deploy ulang.
+4. Jadwal flash: `FLASH_MODE=sessions` (sesi sama utk semua produk, `FLASH_SESSIONS`)
+   atau `FLASH_MODE=brand` (jam flash per-brand di `BRAND_FLASH_SCHEDULE`, salin dari
+   tab DAFTAR BRAND; brand tak terdaftar fallback ke `FLASH_SESSIONS`).
 
 ## Deployment
 

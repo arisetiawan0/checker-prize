@@ -5,15 +5,19 @@
  * tambahan (JWT ditandatangani pakai node:crypto). Token akses di-cache
  * sampai ~5 menit sebelum kadaluarsa.
  *
- * Spreadsheet promo Warehouse Lippo Plaza berisi beberapa tab (lihat
- * promo-config.ts untuk nama tab yang bisa dioverride env):
- *   - tab promo utama (SKU PROMO)        : BARCODE, NAMA, H. JUAL, DISC REGULER,
- *                                          H. DISC REGULER, DISC FLASH SALE,
- *                                          H. DISC FLASH SALE, PARETO
- *   - tab hanya disc reguler             : sama, kolom DISC FLASH kosong/"-"
- *   - tab hanya flash sale               : kolom DISC REGULER kosong/"-"
- *   - tab LT PRO                         : DIS (5-7 NOVEMBER) / DIS (8 NOVEMBER)
- *   - master POS tersisip di kolom kanan : BarcodeAktif, Nama, HJual, Pareto
+ * Spreadsheet promo Warehouse berisi beberapa tab (nama bisa dioverride
+ * env SHEET_TAB_*, lihat promo-config.ts / .env.example):
+ *   - tab promo utama (REGULER & FLASH SALE): BARCODE, NAMA, H. JUAL,
+ *     DISC REGULER, H. DISC REGULER, DISC FLASH SALE, H. DISC FLASH SALE,
+ *     PARETO
+ *   - tab disc 10% reguler                   : struktur sama dgn tab utama
+ *   - tab hanya disc reguler                 : sama, kolom DISC FLASH kosong/"-"
+ *   - tab hanya flash sale                   : kolom DISC REGULER kosong/"-"
+ *   - tab LT PRO (opsional)                  : DIS (5-7 NOVEMBER) / DIS (8 NOVEMBER)
+ *   - master POS tersisip di kolom kanan     : BarcodeAktif, Nama, HJual, Pareto
+ *
+ * Tab yang tidak ada di spreadsheet (mis. LT PRO tidak dipakai lagi) otomatis
+ * dilewati — dicek via metadata spreadsheet, bukan ditebak dari error.
  *
  * Semua tab diambil dalam SATU permintaan values:batchGet per refresh —
  * frekuensi refresh dibatasi cache TTL 45 dtk di catalog.ts.
@@ -75,25 +79,48 @@ interface TabSpec {
   key: PromoTab;
   envName: string;
   fallback: string;
+  /** true = tab boleh tidak ada di spreadsheet (dilewati tanpa error) */
+  optional?: boolean;
 }
 
 const TAB_SPECS: TabSpec[] = [
-  { key: "promo", envName: "SHEET_TAB_PROMO", fallback: "SKU PROMO" },
+  { key: "promo", envName: "SHEET_TAB_PROMO", fallback: "REGULER & FLASH SALE" },
+  { key: "promo-10", envName: "SHEET_TAB_PROMO_10", fallback: "DISC 10% REGULER", optional: true },
   { key: "only-reguler", envName: "SHEET_TAB_ONLY_REGULER", fallback: "ONLY DISC REGULER" },
   { key: "only-flash", envName: "SHEET_TAB_ONLY_FLASH", fallback: "ONLY FLASH SALE" },
-  { key: "lt-pro", envName: "SHEET_TAB_LT_PRO", fallback: "LT PRO" }
+  { key: "lt-pro", envName: "SHEET_TAB_LT_PRO", fallback: "LT PRO", optional: true }
 ];
 
 /** Kolom master POS tersisip di tiap tab: N..Q = BarcodeAktif, Nama, HJual, Pareto */
 const MASTER_RANGE_COLUMNS = "N1:Q100000";
 const PROMO_RANGE_COLUMNS = "A1:H100000";
 
-function buildRanges(): string[] {
-  const ranges = TAB_SPECS.map((t) => `'${tabName(t.envName, t.fallback)}'!${PROMO_RANGE_COLUMNS}`);
-  // master cukup diambil dari tab promo utama saja (identik di semua tab)
-  const mainTab = tabName(TAB_SPECS[0].envName, TAB_SPECS[0].fallback);
-  ranges.push(`'${mainTab}'!${MASTER_RANGE_COLUMNS}`);
-  return ranges;
+/**
+ * Susun ranges batchGet + peta index→tab. Baris data: values[i] sesuai urutan
+ * ranges yang dikirim. Master diambil dari tab promo utama saja (identik di
+ * semua tab).
+ */
+function buildRequestPlan(tabTitles: Map<PromoTab, string>) {
+  const ranges: string[] = [];
+  const plan: Array<{ kind: "promo"; spec: TabSpec } | { kind: "master" }> = [];
+  for (const spec of TAB_SPECS) {
+    const title = tabTitles.get(spec.key);
+    if (!title) {
+      if (!spec.optional) {
+        throw new SheetsFetchError(`Tab "${tabName(spec.envName, spec.fallback)}" tidak ada di spreadsheet`);
+      }
+      console.info(`[sheets] tab "${tabName(spec.envName, spec.fallback)}" tidak ada — dilewati`);
+      continue;
+    }
+    ranges.push(`'${title}'!${PROMO_RANGE_COLUMNS}`);
+    plan.push({ kind: "promo", spec });
+  }
+  const mainTitle = tabTitles.get(TAB_SPECS[0].key);
+  if (mainTitle) {
+    ranges.push(`'${mainTitle}'!${MASTER_RANGE_COLUMNS}`);
+    plan.push({ kind: "master" });
+  }
+  return { ranges, plan };
 }
 
 async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: MasterRow[] }> {
@@ -101,20 +128,34 @@ async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: Maste
   const email = env("GOOGLE_SERVICE_ACCOUNT_EMAIL") as string;
   const privateKey = normalizeKey(env("GOOGLE_PRIVATE_KEY") as string);
 
-  const ranges = buildRanges();
-  const values = await batchGetValues(spreadsheetId, ranges, await getAccessToken(email, privateKey));
+  const token = await getAccessToken(email, privateKey);
+
+  // daftar tab aktual dari metadata — tab opsional yang hilang otomatis dilewati
+  const tabTitles = await fetchTabTitles(spreadsheetId, token);
+
+  const { ranges, plan } = buildRequestPlan(tabTitles);
+  const values = await batchGetValues(spreadsheetId, ranges, token);
 
   const promoRows: PromoRow[] = [];
   const seen = new Set<string>();
   let masterRows: MasterRow[] = [];
 
-  TAB_SPECS.forEach((spec, i) => {
+  plan.forEach((entry, i) => {
+    if (entry.kind === "master") {
+      masterRows = parseMasterTab(values[i] ?? []);
+      if (masterRows.length === 0) {
+        console.warn("[sheets] master POS kosong — barang non-promo tidak akan dikenali");
+      }
+      return;
+    }
     const grid = values[i] ?? [];
-    const parsed = parsePromoTab(grid, spec.key);
+    const parsed = parsePromoTab(grid, entry.spec.key);
     for (const row of parsed) {
       const k = row.barcode.toLowerCase();
       if (seen.has(k)) {
-        console.warn(`[sheets] barcode duplikat antar-tab, baris pertama dipakai: ${row.barcode} (${spec.key})`);
+        console.warn(
+          `[sheets] barcode duplikat antar-tab, baris pertama dipakai: ${row.barcode} (${entry.spec.key})`
+        );
         continue;
       }
       seen.add(k);
@@ -122,15 +163,35 @@ async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: Maste
     }
   });
 
-  // range terakhir = master POS
-  const masterGrid = values[TAB_SPECS.length] ?? [];
-  masterRows = parseMasterTab(masterGrid);
-  if (masterRows.length === 0) {
-    console.warn("[sheets] master POS kosong — barang non-promo tidak akan dikenali");
-  }
-
   console.info(`[sheets] selesai: ${promoRows.length} baris promo, ${masterRows.length} master`);
   return { promoRows, masterRows };
+}
+
+/**
+ * Judul tab aktual (dinormalisasi) → key tab aplikasi. Dipakai untuk:
+ * 1. melewati tab opsional yang tidak ada (mis. LT PRO di event Desember),
+ * 2. mengarahkan SHEET_TAB_* ke judul tab yang benar sebelum batchGet.
+ */
+async function fetchTabTitles(spreadsheetId: string, token: string): Promise<Map<PromoTab, string>> {
+  const url = `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) {
+    throw new SheetsFetchError(
+      `Sheets API (metadata) HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`
+    );
+  }
+  const data = (await res.json()) as { sheets?: Array<{ properties?: { title?: string } }> };
+  const titles = (data.sheets ?? [])
+    .map((s) => s.properties?.title ?? "")
+    .filter((t) => t.trim() !== "");
+
+  const map = new Map<PromoTab, string>();
+  for (const spec of TAB_SPECS) {
+    const wanted = tabName(spec.envName, spec.fallback);
+    const found = titles.find((t) => t.trim().toLowerCase() === wanted.toLowerCase());
+    if (found) map.set(spec.key, found);
+  }
+  return map;
 }
 
 function normalizeKey(raw: string): string {
@@ -360,14 +421,15 @@ function parsePromoTab(grid: string[][], tab: PromoTab): PromoRow[] {
     }
 
     // Layout menurut spreadsheet asli:
-    //   SKU PROMO (8 kolom): D=DISC REGULER, E=H. DISC REGULER, F=DISC FLASH, G=H. DISC FLASH, H=PARETO
+    //   REGULER & FLASH SALE / DISC 10% (8 kolom): D=DISC REGULER, E=H. DISC REGULER,
+    //     F=DISC FLASH, G=H. DISC FLASH, H=PARETO
     //   ONLY DISC REGULER (6 kolom): D=DISC, E=H. DISC, F=PARETO
     //   ONLY FLASH SALE  (6 kolom): D=DISC FLASH, E=H. DISC FLASH, F=PARETO
     let dR: number | null = null;
     let hR: number | undefined;
     let dF: number | null = null;
     let hF: number | undefined;
-    if (tab === "promo") {
+    if (tab === "promo" || tab === "promo-10") {
       dR = parsePercent(raw[3]);
       hR = parseRupiahID(raw[4]) ?? (dR !== null ? hargaDiskon(harga_jual, dR) ?? undefined : undefined);
       dF = parsePercent(raw[5]);

@@ -133,6 +133,7 @@ export function ResultSheet({
       flash_upcoming_start,
       flash_scheduled_price,
       price_schedule,
+      flash_brand,
       event
     } = result as PriceResponse;
 
@@ -205,7 +206,7 @@ export function ResultSheet({
             <Row
               dt="Flash sale"
               dd={fmtRupiah(flashScheduled)}
-              sub={`${flashSessionLabel(event)} WITA`}
+              sub={flashBrandSub(flash_brand)}
               ddClass="text-brand-ink"
               badge={pctOff(regular_price, flashScheduled)}
             />
@@ -215,6 +216,7 @@ export function ResultSheet({
               dd={flash_upcoming ? `Mulai ${fmtWitaDateID(flash_upcoming_start)} WITA` : "–"}
             />
           )}
+          {!non_promo && flash_brand === null && !flash_sale && <FlashScheduleBoard sessions={event.sessions} />}
           {price_schedule.length > 0 && <PriceSchedule schedule={price_schedule} />}
           {product.pareto && <Row dt="Pareto" dd={product.pareto} />}
           <Row
@@ -389,20 +391,58 @@ function PriceSchedule({
 function eventBanner(event: PriceResponse["event"], status: "before" | "after"): string {
   const start = fmtWitaDateID(event.start);
   const end = fmtWitaDateID(event.end);
-  return status === "before" ? `Promo dimulai ${start} WITA` : `Promo berakhir ${end} WITA`;
+  if (status === "before") return `Promo dimulai ${start.replace(/,? 00\.00/, "")} WITA`;
+  return `Promo berakhir ${end.replace(/,? 23\.59/, " 23.59")} WITA`;
 }
 
 /**
- * Label jadwal sesi flash untuk baris detail: daftar jam sesi harian bila
- * tersedia, selain itu rentang tanggal event.
+ * Sub-teks baris "Flash sale" (mode brand): jadwal milik produk saja.
+ * Brand terjadwal → "Jadwal brand: Wardah 16:00–18:00 WITA";
+ * tanpa jam khusus → "Flash berlaku sepanjang event".
  */
-function flashSessionLabel(event: PriceResponse["event"]): string {
-  if (event.sessions && event.sessions.length > 0) {
-    return event.sessions.join(", ");
-  }
-  const start = fmtWitaDateID(event.start);
-  const end = fmtWitaDateID(event.end);
-  return `${start} – ${end} WITA`;
+function flashBrandSub(flashBrand: PriceResponse["flash_brand"]): string {
+  if (!flashBrand) return "";
+  if (/sepanjang/i.test(flashBrand.time)) return "Flash berlaku sepanjang event";
+  return `Jadwal brand: ${flashBrand.brand} ${flashBrand.time} WITA`;
+}
+
+/**
+ * Papan ringkas jadwal flash: mode brand = chip "Brand | jam" grid 2 kolom;
+ * mode sessions = chip jam saja. Menggantikan dinding teks daftar sesi.
+ */
+function FlashScheduleBoard({ sessions }: { sessions?: string[] }) {
+  if (!sessions || sessions.length === 0) return null;
+  // mode brand: "G2G 10:00–12:00" — semua entry punya pola brand+jam
+  const isBrandMode = sessions.some((s) => /^(G2G|Brand lain|.*\s)\d/.test(s) || /sepanjang/i.test(s));
+  return (
+    <div className="border-t border-line px-0.5 py-3 text-sm">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <span className="font-medium text-ink-2">Jadwal flash sale</span>
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-3">WITA</span>
+      </div>
+      <dd className={`grid gap-1.5 ${isBrandMode ? "grid-cols-2" : "grid-cols-1"}`}>
+        {sessions.map((s) => {
+          const m = isBrandMode ? /^(.*?)\s+(\d{1,2}:\d{2}[–-]\d{1,2}:\d{2}|sepanjang event)$/.exec(s) : null;
+          const brand = m ? m[1] : "";
+          const time = m ? m[2] : s;
+          const allDay = /sepanjang/i.test(time);
+          return (
+            <span
+              key={s}
+              className={`flex min-w-0 items-baseline justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 ${
+                allDay ? "border-dashed border-line-strong bg-surface text-ink-3" : "border-line bg-surface"
+              }`}
+            >
+              {brand && <span className="min-w-0 truncate text-[12px] font-semibold text-ink-2">{brand}</span>}
+              <span className={`shrink-0 font-mono text-[11.5px] font-semibold ${brand ? "text-ink-3" : "text-ink-2"}`}>
+                {time}
+              </span>
+            </span>
+          );
+        })}
+      </dd>
+    </div>
+  );
 }
 
 function PlainHero({
