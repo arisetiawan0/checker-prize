@@ -180,19 +180,29 @@ export function PinGate({ onUnlock }: PinGateProps) {
         className="anim-floaty pointer-events-none absolute -top-[220px] right-[-160px] h-[520px] w-[520px] rounded-full blur-[10px]"
         style={{ background: "radial-gradient(circle, rgba(226,88,144,0.28) 0%, transparent 65%)" }}
       />
+      {/* bentuk pop: donat kuning + lingkaran rose — gaya poster stiker */}
+      <span aria-hidden className="anim-float-y pointer-events-none absolute left-[7%] top-[16%] grid h-[74px] w-[74px] place-items-center">
+        <span className="block h-[52px] w-[52px] rounded-full border-[7px] border-sun" />
+      </span>
+      <span aria-hidden className="anim-float-y pointer-events-none absolute bottom-[15%] right-[9%] grid h-[86px] w-[86px] place-items-center" style={{ animationDelay: "1.6s" }}>
+        <span className="block h-[46px] w-[46px] rounded-full bg-brand/85" />
+      </span>
+      <span aria-hidden className="tilt-l anim-float-y pointer-events-none absolute left-[6%] top-[42%] hidden rounded-[10px] border-2 border-ink bg-mint px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-ink sm:block" style={{ animationDelay: "2.4s" }}>
+        cek harga
+      </span>
       <div className="relative z-[1] my-auto w-[min(400px,100%)] py-4">
-        <div className="pin-card anim-rise rounded-[28px] border border-line/90 bg-surface px-5 pb-6 pt-[26px] text-center shadow-card sm:px-7 sm:pb-7 sm:pt-[34px]">
+        <div className="pin-card sticker anim-rise rounded-[28px] bg-surface px-5 pb-6 pt-[26px] text-center sm:px-7 sm:pb-7 sm:pt-[34px]">
           <div className="mb-3 flex flex-col items-center gap-2 sm:mb-[18px]">
-            <span aria-hidden="true" className="pin-brand relative grid h-[56px] w-[56px] place-items-center rounded-[17px] border border-line bg-surface text-brand-deep shadow-card">
+            <span aria-hidden="true" className="pin-brand sticker-sm relative grid h-[56px] w-[56px] place-items-center rounded-[17px] bg-surface text-brand-deep">
               <span className="pin-brand-logo"><BrandLogo size={34} /></span>
               <span className="pin-brand-lock absolute"><LockIcon /></span>
             </span>
             <p className="flex flex-col text-[19px] font-bold leading-tight tracking-[-0.01em]">
-              <span className="font-display text-[21px]">Beauty</span>
+              <span className="font-display text-[22px] font-extrabold">Beauty</span>
               <span className="mt-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-3">Price Checker</span>
             </p>
           </div>
-          <h1 className="font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[25px]">Masuk kode akses staff</h1>
+          <h1 className="font-display text-[23px] font-extrabold leading-snug tracking-[-0.02em] sm:text-[25px]">Masuk kode akses staff</h1>
           <p id="pin-hint" className="mx-auto mb-4 mt-2 max-w-[30ch] text-[13.5px] text-ink-2 sm:mb-[22px] sm:text-[14.5px]">
             Aplikasi khusus tim internal. Masukkan 6 digit kode akses outlet untuk mulai mengecek harga.
           </p>
@@ -248,14 +258,14 @@ export function PinGate({ onUnlock }: PinGateProps) {
             </div>
             <div className="mb-3.5 mt-1 flex min-h-[24px] items-center justify-center text-[13px]">
               <p id="pin-error" role="alert" className="font-medium text-danger">{error}</p>
-              <p role="status" aria-live="polite" className={success ? "font-medium text-[#24754e]" : "text-ink-2"}>
+              <p role="status" aria-live="polite" className={success ? "font-medium text-mint-ink" : "text-ink-2"}>
                 {!error && (success ? "Kode benar. Membuka aplikasi…" : phase === "checking" ? "Memeriksa kode akses…" : "")}
               </p>
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="pin-submit flex h-[54px] w-full items-center justify-center gap-2.5 rounded-[17px] bg-brand text-base font-semibold tracking-[0.01em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_-10px_rgba(198,61,121,0.6)] transition-[transform,background-color] duration-150 enabled:active:scale-[0.975] enabled:hover:bg-brand-deep disabled:cursor-wait"
+              className="pin-submit sticker-press flex h-[56px] w-full items-center justify-center gap-2.5 rounded-[17px] border-2 border-ink bg-brand text-base font-bold tracking-[0.01em] text-white shadow-[3px_3px_0_var(--color-ink)] transition enabled:hover:bg-brand-deep disabled:cursor-wait"
             >
               <span aria-hidden="true" className="grid h-5 w-5 place-items-center [&_svg]:h-5 [&_svg]:w-5">
                 {phase === "checking" ? <span className="pin-spinner" /> : <LockIcon />}

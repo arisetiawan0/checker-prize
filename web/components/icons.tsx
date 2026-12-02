@@ -130,9 +130,17 @@ export const Icon = {
   )
 } as const;
 
-/** Warna thumbnail inisial produk — deterministik dari nama (aman utk input kosong) */
+/** Warna thumbnail inisial produk — deterministik dari nama (aman utk input kosong).
+ *  Gaya stiker pop: bg pekat + tinta gelap khas tiap tone. */
 export function toneOf(name: string): string {
-  const tones = ["bg-brand-bg text-brand-ink border-brand-line", "bg-ok-bg text-ok border-ok-line", "bg-[#EDF2FA] text-[#46628F] border-[#D9E2F0]", "bg-warn-bg text-warn border-warn-line", "bg-[#F1EEF9] text-[#5D518F] border-[#E0DAF0]", "bg-[#EAF4F1] text-[#3E7E6B] border-[#D3E6E0]"];
+  const tones = [
+    "bg-[#ffd9e8] text-[#8b2753] border-[#201b15]",
+    "bg-[#c8f2df] text-[#0d6b48] border-[#201b15]",
+    "bg-[#dbeafe] text-[#1e4e8c] border-[#201b15]",
+    "bg-[#ffe9b8] text-[#6b4e00] border-[#201b15]",
+    "bg-[#e6ddfa] text-[#4c3a8f] border-[#201b15]",
+    "bg-[#ffdec4] text-[#8a4113] border-[#201b15]"
+  ];
   if (!name) return tones[0];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;

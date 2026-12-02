@@ -52,7 +52,7 @@ export function ToastRegion({ items, dismiss }: { items: ToastItem[]; dismiss: (
       {items.map((t) => (
         <div
           key={t.id}
-          className={`flex items-center gap-2.5 rounded-2xl border border-line bg-white px-4 py-3 text-[13.5px] font-medium text-ink shadow-[0_16px_40px_-16px_rgba(60,40,30,0.35)] ${
+          className={`sticker-sm flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3 text-[13.5px] font-medium text-ink ${
             t.leaving ? "anim-toast-out" : "anim-toast-in"
           }`}
         >

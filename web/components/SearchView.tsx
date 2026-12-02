@@ -74,7 +74,7 @@ export function SearchView({ active, seed, onBack, onPick }: SearchViewProps) {
           {Icon.back}
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[23px] font-bold leading-tight tracking-[-0.02em]">Cari Produk</h2>
+          <h2 className="font-display text-[24px] font-extrabold leading-tight tracking-[-0.02em]">Cari Produk</h2>
           <p className="mt-px text-[13.5px] text-ink-3">Barcode, SKU, atau nama produk</p>
         </div>
       </header>
@@ -87,7 +87,7 @@ export function SearchView({ active, seed, onBack, onPick }: SearchViewProps) {
           if (first) onPick(first.barcode); // Enter pilih hasil teratas
         }}
       >
-        <div className="flex h-14 items-center gap-2.5 rounded-[18px] border-[1.5px] border-line-strong bg-surface pl-[18px] pr-2 shadow-card transition focus-within:border-brand focus-within:shadow-[0_0_0_4px_var(--color-brand-bg),var(--shadow-card)]">
+        <div className="sticker flex h-14 items-center gap-2.5 rounded-[18px] bg-surface pl-[18px] pr-2 transition-shadow focus-within:shadow-[5px_5px_0_var(--color-ink)]">
           <span className="shrink-0 text-ink-3 [&_svg]:h-5 [&_svg]:w-5">{Icon.search}</span>
           <input
             ref={inputRef}
@@ -134,17 +134,17 @@ export function SearchView({ active, seed, onBack, onPick }: SearchViewProps) {
       )}
 
       {state.phase !== "loading" && !errored && !empty && (
-        <div className="flex flex-col gap-2.5 pb-10">
+        <div className="flex flex-col gap-3 pb-10">
           {state.results.map((r, i) => (
             <button
               key={r.barcode}
               type="button"
               onClick={() => onPick(r.barcode)}
-              style={{ animationDelay: `${Math.min(i * 35, 240)}ms` }}
-              className="anim-rise relative grid w-full grid-cols-[54px_1fr_auto] items-center gap-3.5 rounded-2xl border border-line bg-surface p-3 pl-4 pr-4 text-left shadow-[0_1px_2px_rgba(32,27,21,0.04)] transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-card active:scale-[0.985]"
+              style={{ animationDelay: `${Math.min(i * 45, 280)}ms` }}
+              className="anim-pop sticker-press relative grid w-full grid-cols-[54px_1fr_auto] items-center gap-3.5 rounded-[18px] border-2 border-ink bg-surface p-3 pl-4 pr-4 text-left shadow-[3px_3px_0_var(--color-ink)] transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_var(--color-ink)] active:translate-[2px_2px]"
             >
               {r.flash_active && <span aria-hidden className="absolute inset-y-2.5 left-[5px] w-[3px] rounded-full bg-brand" />}
-              <span className={`grid h-[54px] w-[54px] place-items-center overflow-hidden rounded-[13px] border text-xs font-bold tracking-[0.04em] ${toneOf(r.name)}`}>
+              <span className={`sticker-sm grid h-[54px] w-[54px] place-items-center overflow-hidden rounded-[13px] text-xs font-bold tracking-[0.04em] ${toneOf(r.name)}`}>
                 {initialsOf(r.name)}
               </span>
               <span className="min-w-0">
@@ -157,7 +157,10 @@ export function SearchView({ active, seed, onBack, onPick }: SearchViewProps) {
               <span className="flex flex-none flex-col items-end gap-0.5 text-right">
                 {r.flash_active ? (
                   <>
-                    <em className="mb-0.5 inline-block rounded-md bg-brand px-1.5 py-0.5 text-[10.5px] font-bold not-italic tracking-[0.08em] text-white">FLASH</em>
+                    <em className="tilt-r mb-1 inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sun px-1.5 py-0.5 text-[10.5px] font-bold not-italic tracking-[0.08em] text-ink">
+                      <span className="[&_svg]:h-[10px] [&_svg]:w-[10px]">{Icon.bolt}</span>
+                      FLASH
+                    </em>
                     <strong className="font-mono text-[14.5px] font-bold tracking-[-0.01em] text-brand-ink">{fmtRupiah(r.flash_price ?? 0)}</strong>
                     <span className="font-mono text-xs text-ink-3 [text-decoration:line-through] [text-decoration-color:rgba(142,49,89,0.5)] [text-decoration-thickness:1.5px]">
                       {fmtRupiah(r.regular_price)}
@@ -165,7 +168,7 @@ export function SearchView({ active, seed, onBack, onPick }: SearchViewProps) {
                   </>
                 ) : r.promo && r.effective_price < r.regular_price ? (
                   <>
-                    <em className="mb-0.5 inline-block rounded-md bg-ink px-1.5 py-0.5 text-[10.5px] font-bold not-italic tracking-[0.08em] text-white">
+                    <em className="tilt-l mb-1 inline-block rounded-md border-2 border-ink bg-brand px-1.5 py-0.5 text-[10.5px] font-bold not-italic tracking-[0.08em] text-white">
                       -{r.disc_reguler ?? r.disc_flash ?? 0}%
                     </em>
                     <strong className="font-mono text-[14.5px] font-bold tracking-[-0.01em] text-ink">{fmtRupiah(r.effective_price)}</strong>

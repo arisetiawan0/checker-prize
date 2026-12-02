@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next";
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap"
 });
 
@@ -49,7 +50,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fdf9f4"
+  themeColor: "#fff7ee"
 };
 
 export default function RootLayout({

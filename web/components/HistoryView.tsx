@@ -52,7 +52,7 @@ export function HistoryView({ active, entries, onBack, onPick, onClear, onStartS
           {Icon.back}
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[23px] font-bold leading-tight tracking-[-0.02em]">Riwayat Scan</h2>
+          <h2 className="font-display text-[24px] font-extrabold leading-tight tracking-[-0.02em]">Riwayat Scan</h2>
           <p className="mt-px text-[13.5px] text-ink-3">
             {entries.length ? `${entries.length} scan terakhir · tersimpan di perangkat ini` : "Tersimpan di perangkat ini"}
           </p>
@@ -73,33 +73,33 @@ export function HistoryView({ active, entries, onBack, onPick, onClear, onStartS
 
       {entries.length === 0 ? (
         <div className="px-6 pb-[30px] pt-[54px] text-center">
-          <div className="mx-auto mb-[18px] grid h-[76px] w-[76px] place-items-center rounded-3xl border border-line bg-elev text-ink-3 [&_svg]:h-8 [&_svg]:w-8">
+          <div className="sticker anim-wiggle mx-auto mb-[18px] grid h-[76px] w-[76px] place-items-center rounded-3xl bg-white text-ink-3 [&_svg]:h-8 [&_svg]:w-8">
             {Icon.history}
           </div>
-          <h3 className="font-display text-[18px] font-bold tracking-[-0.01em]">Belum ada scan</h3>
+          <h3 className="font-display text-[18px] font-extrabold tracking-[-0.01em]">Belum ada scan</h3>
           <p className="mx-auto mt-1.5 mb-[18px] max-w-[36ch] text-[13.5px] leading-relaxed text-ink-2">
             Setiap barcode yang berhasil dipindai atau kode yang dicari akan muncul di sini, siap dibuka ulang.
           </p>
           <button
             type="button"
             onClick={onStartScan}
-            className="inline-flex h-[54px] items-center justify-center gap-2 rounded-[17px] border border-line-strong bg-elev px-[22px] text-base font-semibold text-ink transition hover:bg-white active:scale-[0.975]"
+            className="sticker sticker-press inline-flex h-[54px] items-center justify-center gap-2 rounded-[17px] bg-elev px-[22px] text-base font-semibold text-ink transition hover:bg-white"
           >
             <span className="[&_svg]:h-[19px] [&_svg]:w-[19px]">{Icon.scan}</span>
             Mulai Scan
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5 pb-10">
+        <div className="flex flex-col gap-3 pb-10">
           {entries.map((h, i) => (
             <button
               key={h.code + h.at}
               type="button"
               onClick={() => onPick(h.code)}
-              style={{ animationDelay: `${Math.min(i * 35, 240)}ms` }}
-              className="anim-rise grid w-full grid-cols-[42px_1fr_auto] items-center gap-3.5 rounded-2xl border border-line bg-surface p-[11px] pl-[11px] pr-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-card active:scale-[0.985]"
+              style={{ animationDelay: `${Math.min(i * 45, 280)}ms` }}
+              className="anim-pop sticker-press grid w-full grid-cols-[42px_1fr_auto] items-center gap-3.5 rounded-[16px] border-2 border-ink bg-surface p-[11px] pl-[11px] pr-3.5 text-left shadow-[3px_3px_0_var(--color-ink)] transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_var(--color-ink)]"
             >
-              <span className={`grid h-[42px] w-[42px] place-items-center overflow-hidden rounded-[11px] border text-[10.5px] font-bold tracking-[0.04em] ${toneOf(h.name || h.code)}`}>
+              <span className={`sticker-sm grid h-[42px] w-[42px] place-items-center overflow-hidden rounded-[11px] text-[10.5px] font-bold tracking-[0.04em] ${toneOf(h.name || h.code)}`}>
                 {initialsOf(h.name || h.code)}
               </span>
               <span className="min-w-0">

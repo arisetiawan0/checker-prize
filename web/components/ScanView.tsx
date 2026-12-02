@@ -130,7 +130,7 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
                 "radial-gradient(120% 70% at 50% 30%, rgba(198,61,121,0.10) 0%, transparent 55%), linear-gradient(180deg, rgba(253,249,244,0) 40%, rgba(255,238,230,0.9) 100%)"
             }}
           >
-            <span className="mx-auto grid h-[84px] w-[84px] place-items-center rounded-[26px] border border-line bg-white text-brand shadow-card [&_svg]:h-[38px] [&_svg]:w-[38px]">
+            <span className="sticker anim-wiggle mx-auto grid h-[84px] w-[84px] place-items-center rounded-[26px] bg-white text-brand [&_svg]:h-[38px] [&_svg]:w-[38px]">
               {Icon.scan}
             </span>
             <span className="text-[16.5px] font-semibold">
@@ -154,10 +154,10 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
                 "radial-gradient(120% 70% at 50% 30%, rgba(198,61,121,0.10) 0%, transparent 55%), linear-gradient(180deg, rgba(253,249,244,0) 40%, rgba(255,238,230,0.9) 100%)"
             }}
           >
-            <span className="mx-auto grid h-[84px] w-[84px] place-items-center rounded-[26px] border border-line bg-white text-brand shadow-card [&_svg]:h-[38px] [&_svg]:w-[38px]">
+            <span className="sticker anim-wiggle mx-auto grid h-[84px] w-[84px] place-items-center rounded-[26px] bg-white text-brand [&_svg]:h-[38px] [&_svg]:w-[38px]">
               {Icon.scan}
             </span>
-            <span className="font-display text-[19px] font-semibold tracking-[-0.01em]">Mulai Scan</span>
+            <span className="font-display text-[21px] font-extrabold tracking-[-0.01em]">Mulai Scan</span>
             <span className="mx-auto max-w-[34ch] text-[13.5px] text-ink-2">
               Tap untuk menyalakan kamera. Kamera tidak aktif sampai Anda menekan tombol ini.
             </span>
@@ -175,8 +175,8 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
         )}
         {/* status pill */}
         {!camDown && !camIdle && statusText && (
-          <div className="absolute bottom-[calc(88px+26px)] left-1/2 z-[4] inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-white/90 px-4 py-2 text-[13.5px] font-medium text-ink-2 shadow-card backdrop-blur-md lg:bottom-auto lg:top-[calc(50%-min(15vw,160px)+26px)]">
-            <span className="anim-breathe h-2 w-2 shrink-0 rounded-full bg-ok" />
+          <div className="sticker-sm absolute bottom-[calc(88px+26px)] left-1/2 z-[4] inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-[13.5px] font-semibold text-ink-2 lg:bottom-auto lg:top-[calc(50%-min(15vw,160px)+26px)]">
+            <span className="anim-breathe h-2 w-2 shrink-0 rounded-full bg-mint" />
             {statusText}
             {demoBuffer && <span className="font-mono text-ink-3">({demoBuffer}…)</span>}
           </div>
@@ -208,7 +208,7 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
         <div className="flex items-center gap-2.5">
           <BrandLogo size={30} className="drop-shadow-[0_3px_8px_rgba(198,61,121,0.28)]" />
           <div className="flex flex-col leading-[1.15]">
-            <strong className="font-display text-[17.5px] font-bold tracking-[-0.01em]">Beauty</strong>
+            <strong className="font-display text-[18px] font-extrabold tracking-[-0.01em]">Beauty</strong>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-ink-3">Price Checker</span>
           </div>
         </div>
@@ -262,14 +262,16 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
       )}
 
       {/* dock */}
-      <nav aria-label="Aksi scan" className="relative z-[5] mx-auto mb-[calc(env(safe-area-inset-bottom,0px)+18px)] mt-auto flex w-[min(560px,calc(100%-24px))] justify-center gap-2 rounded-[26px] border border-white/70 bg-white/85 p-2.5 shadow-dock backdrop-blur-lg max-lg:translate-x-0 lg:absolute lg:left-[73%] lg:top-1/2 lg:m-0 lg:w-[min(230px,24vw)] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:flex-col lg:p-3">
+      <nav aria-label="Aksi scan" className="sticker relative z-[5] mx-auto mb-[calc(env(safe-area-inset-bottom,0px)+18px)] mt-auto flex w-[min(560px,calc(100%-24px))] justify-center gap-2 rounded-[26px] bg-white/90 p-2.5 backdrop-blur-lg max-lg:translate-x-0 lg:absolute lg:left-[73%] lg:top-1/2 lg:m-0 lg:w-[min(230px,24vw)] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:flex-col lg:p-3">
         <button
           type="button"
           aria-pressed={torchOn}
           disabled={status !== "running"}
           onClick={() => void handleTorch()}
-          className={`relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-[5px] rounded-[18px] px-1.5 py-[9px] text-xs font-semibold tracking-[0.02em] transition active:scale-95 disabled:opacity-[0.38] lg:min-h-[60px] lg:flex-none lg:flex-row lg:justify-start lg:px-[18px] lg:text-sm lg:gap-3 ${
-            torchOn ? "bg-ink text-white shadow-[0_8px_20px_-8px_rgba(60,40,30,0.5)]" : "text-ink-2 hover:bg-brand-bg hover:text-brand-ink"
+          className={`sticker-press relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-[5px] rounded-[16px] border-2 px-1.5 py-[9px] text-xs font-bold tracking-[0.02em] transition disabled:opacity-[0.38] lg:min-h-[60px] lg:flex-none lg:flex-row lg:justify-start lg:px-[18px] lg:text-sm lg:gap-3 ${
+            torchOn
+              ? "border-ink bg-ink text-white shadow-[2px_2px_0_var(--color-ink)]"
+              : "border-transparent text-ink-2 hover:border-ink hover:bg-brand-bg hover:text-brand-ink hover:shadow-[2px_2px_0_var(--color-ink)]"
           }`}
         >
           <span className="[&_svg]:h-[22px] [&_svg]:w-[22px]">{Icon.torch}</span>
@@ -278,20 +280,20 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
         <button
           type="button"
           onClick={onOpenSearch}
-          className="relative flex min-h-[58px] flex-[1.35] flex-col items-center justify-center gap-[5px] rounded-[18px] bg-brand px-1.5 py-[9px] text-xs font-semibold tracking-[0.02em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_20px_-8px_rgba(198,61,121,0.6)] transition hover:bg-brand-deep active:scale-95 lg:min-h-[60px] lg:flex-none lg:flex-row lg:justify-start lg:px-[18px] lg:text-sm lg:gap-3"
+          className="sticker-press group relative flex min-h-[58px] flex-[1.35] flex-col items-center justify-center gap-[5px] rounded-[16px] border-2 border-ink bg-brand px-1.5 py-[9px] text-xs font-bold tracking-[0.02em] text-white shadow-[3px_3px_0_var(--color-ink)] transition enabled:hover:bg-brand-deep lg:min-h-[60px] lg:flex-none lg:flex-row lg:justify-start lg:px-[18px] lg:text-sm lg:gap-3"
         >
-          <span className="[&_svg]:h-[22px] [&_svg]:w-[22px]">{Icon.lines}</span>
+          <span className="[&_svg]:h-[22px] [&_svg]:w-[22px] group-hover:anim-wiggle">{Icon.lines}</span>
           Input Manual
         </button>
         <button
           type="button"
           onClick={onOpenHistory}
-          className="relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-[5px] rounded-[18px] px-1.5 py-[9px] text-xs font-semibold tracking-[0.02em] text-ink-2 transition hover:bg-brand-bg hover:text-brand-ink active:scale-95 lg:min-h-[60px] lg:flex-none lg:flex-row lg:justify-start lg:px-[18px] lg:text-sm lg:gap-3"
+          className="sticker-press relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-[5px] rounded-[16px] border-2 border-transparent px-1.5 py-[9px] text-xs font-bold tracking-[0.02em] text-ink-2 transition hover:border-ink hover:bg-brand-bg hover:text-brand-ink hover:shadow-[2px_2px_0_var(--color-ink)] lg:min-h-[60px] lg:flex-none lg:flex-row lg:justify-start lg:px-[18px] lg:text-sm lg:gap-3"
         >
           <span className="[&_svg]:h-[22px] [&_svg]:w-[22px]">{Icon.history}</span>
           Riwayat
           {historyCount > 0 && (
-            <span className="absolute right-[14%] top-1 grid h-[18px] min-w-[18px] place-items-center rounded-[9px] border-2 border-white bg-brand px-1 font-mono text-[10.5px] font-bold text-white lg:right-3.5 lg:top-1/2 lg:-translate-y-1/2">
+            <span className="absolute right-[14%] top-1 grid h-[18px] min-w-[18px] place-items-center rounded-[9px] border-2 border-ink bg-sun px-1 font-mono text-[10.5px] font-bold text-ink lg:right-3.5 lg:top-1/2 lg:-translate-y-1/2">
               {historyCount > 9 ? "9+" : historyCount}
             </span>
           )}

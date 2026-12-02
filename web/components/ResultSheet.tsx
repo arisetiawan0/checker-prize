@@ -97,19 +97,19 @@ export function ResultSheet({
     if ("notFound" in result) {
       return (
         <div className="px-[18px] pb-2 pt-[26px] text-center">
-          <div className="mx-auto mb-[18px] grid h-[86px] w-[86px] place-items-center rounded-[26px] border border-line bg-surface text-ink-3 shadow-card [&_svg]:h-9 [&_svg]:w-9">
+          <div className="sticker anim-wiggle mx-auto mb-[18px] grid h-[86px] w-[86px] place-items-center rounded-[26px] bg-white text-ink-3 [&_svg]:h-9 [&_svg]:w-9">
             {Icon.search}
           </div>
-          <h3 className="font-display mb-1.5 text-[20px] font-bold tracking-[-0.01em]">Produk tidak ditemukan</h3>
+          <h3 className="font-display mb-1.5 text-[20px] font-extrabold tracking-[-0.01em]">Produk tidak ditemukan</h3>
           <p className="mx-auto max-w-[34ch] text-[13.5px] leading-relaxed text-ink-2">
-            Kode <code className="rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-xs">{result.code}</code> tidak
+            Kode <code className="sticker-sm rounded-md bg-surface px-1.5 py-0.5 font-mono text-xs">{result.code}</code> tidak
             terdaftar di spreadsheet. Coba cari manual, atau lapor ke admin jika barcode ini seharusnya ada.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
               onClick={() => onManualSearch(result.code)}
-              className="h-12 rounded-[15px] border border-line-strong bg-elev px-5 text-[14.5px] font-semibold text-ink transition hover:bg-white active:scale-[0.975]"
+              className="sticker sticker-press h-12 rounded-[15px] bg-elev px-5 text-[14.5px] font-semibold text-ink transition hover:bg-white"
             >
               Cari Manual
             </button>
@@ -170,11 +170,11 @@ export function ResultSheet({
         )}
 
         <div className="flex items-center gap-[15px] px-0.5 pb-[18px] pt-1">
-          <div className={`grid h-[58px] w-[58px] shrink-0 place-items-center rounded-[15px] border text-[12.5px] font-bold tracking-[0.04em] ${toneOf(product.name)}`}>
+          <div className={`sticker-sm grid h-[58px] w-[58px] shrink-0 place-items-center rounded-[15px] text-[12.5px] font-bold tracking-[0.04em] ${toneOf(product.name)}`}>
             {initialsOf(product.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-lg font-bold leading-tight tracking-[-0.015em]">{product.name}</h3>
+            <h3 className="font-display text-lg font-extrabold leading-tight tracking-[-0.015em]">{product.name}</h3>
             <p className="mt-0.5 font-mono text-xs text-ink-3">
               {product.barcode}
               {promo_tab_label ? ` · ${promo_tab_label}` : ""}
@@ -265,14 +265,14 @@ export function ResultSheet({
           <button
             type="button"
             onClick={onClose}
-            className="h-[54px] rounded-[17px] border border-line-strong bg-elev text-base font-semibold text-ink transition hover:bg-white active:scale-[0.975]"
+            className="sticker sticker-press h-[54px] rounded-[17px] bg-elev text-base font-semibold text-ink transition hover:bg-white"
           >
             Tutup
           </button>
           <button
             type="button"
             onClick={onRescan}
-            className="inline-flex h-[54px] items-center justify-center gap-2 rounded-[17px] bg-brand text-base font-semibold tracking-[0.01em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_-10px_rgba(198,61,121,0.6)] transition hover:bg-brand-deep active:scale-[0.975] [&_svg]:h-[19px] [&_svg]:w-[19px]"
+            className="sticker sticker-press inline-flex h-[54px] items-center justify-center gap-2 rounded-[17px] bg-brand text-base font-bold tracking-[0.01em] text-white transition enabled:hover:bg-brand-deep [&_svg]:h-[19px] [&_svg]:w-[19px]"
           >
             {Icon.scan}
             Scan Lagi
@@ -458,23 +458,18 @@ function PlainHero({
   chipPercent?: number;
 }) {
   return (
-    <div className="grain relative mx-0 mb-4 mt-1 overflow-hidden rounded-3xl border border-line px-[22px] pb-[22px] pt-6 text-ink"
-      style={{
-        background:
-          "radial-gradient(130% 100% at 85% 0%, rgba(226,88,144,0.12) 0%, transparent 55%), linear-gradient(160deg, #fdf0e7 0%, #ffe8f0 100%)"
-      }}
-    >
-      <span aria-hidden className="pointer-events-none absolute -right-4 -top-5 text-ink opacity-[0.06] [&_svg]:h-[110px] [&_svg]:w-[110px]">
+    <div className="sticker grain relative mx-0 mb-4 mt-1 overflow-hidden rounded-[22px] bg-porcelain px-[22px] pb-[22px] pt-6 text-ink">
+      <span aria-hidden className="anim-float-y pointer-events-none absolute -right-5 -top-6 text-brand opacity-[0.14] [&_svg]:h-[112px] [&_svg]:w-[112px]">
         {Icon.tag}
       </span>
       <span className="kicker text-[11px] text-ink-2">{label}</span>
-      <div className="mt-2.5 font-mono text-[40px] font-bold leading-none tracking-[-0.02em] [font-variant-numeric:tabular-nums]">
+      <div className="mt-2.5 font-mono text-[42px] font-extrabold leading-none tracking-[-0.02em] [font-variant-numeric:tabular-nums]">
         {fmtRupiah(price)}
       </div>
-      {(banner || chipPercent) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      {(banner || chipPercent !== undefined) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {chipPercent !== undefined && (
-            <span className="rounded-full border border-warn-line bg-warn-bg px-2.5 py-1 font-mono text-[12.5px] font-bold text-warn">
+            <span className="tilt-r sticker-sm rounded-full bg-sun px-2.5 py-1 font-mono text-[12.5px] font-bold text-ink">
               Hemat {chipPercent}%
             </span>
           )}
@@ -490,35 +485,30 @@ function PlainHero({
   );
 }
 
-/** Hero disc reguler aktif (selama event, di luar sesi flash). */
+/** Hero disc reguler aktif — blok kuning berani (poster promo). */
 function DiscHero({ regular, disc, percent }: { regular: number; disc: number; percent: number }) {
   return (
-    <div className="grain relative mb-4 mt-1 overflow-hidden rounded-3xl border border-line px-[22px] pb-[22px] pt-6 text-ink"
-      style={{
-        background:
-          "radial-gradient(130% 100% at 85% 0%, rgba(255,255,255,0.6) 0%, transparent 50%), linear-gradient(160deg, #fff2d6 0%, #ffe9c2 55%, #ffdcaa 100%)"
-      }}
-    >
-      <span aria-hidden className="pointer-events-none absolute -right-4 -top-5 text-ink opacity-[0.06] [&_svg]:h-[110px] [&_svg]:w-[110px]">
+    <div className="sticker grain relative mb-4 mt-1 overflow-hidden rounded-[22px] bg-sun px-[22px] pb-[22px] pt-6 text-ink">
+      <span aria-hidden className="anim-float-y pointer-events-none absolute -right-5 -top-6 text-ink opacity-[0.1] [&_svg]:h-[112px] [&_svg]:w-[112px]">
         {Icon.tag}
       </span>
-      <span className="kicker inline-flex items-center gap-[7px] text-[11px] text-[#a06f0e]">
-        <span className="inline-flex text-[#c98a04] [&_svg]:h-[15px] [&_svg]:w-[15px]">{Icon.tag}</span>
+      <span className="kicker inline-flex items-center gap-[7px] text-[11px] text-sun-ink">
+        <span className="inline-flex [&_svg]:h-[15px] [&_svg]:w-[15px]">{Icon.tag}</span>
         Harga Promo
       </span>
       <div className="mt-2.5 flex flex-wrap items-end gap-x-3 gap-y-2">
-        <span className="font-mono text-[40px] font-bold leading-none tracking-[-0.02em] [font-variant-numeric:tabular-nums]">
+        <span className="font-mono text-[42px] font-extrabold leading-none tracking-[-0.02em] [font-variant-numeric:tabular-nums]">
           {fmtRupiah(disc)}
         </span>
-        <span className="mb-0.5 inline-flex items-center rounded-full bg-[#FFD166] px-2.5 py-1 font-mono text-[13px] font-bold leading-none text-[#4a3400] shadow-[0_4px_14px_-4px_rgba(201,138,4,0.5)]">
+        <span className="tilt-r sticker-sm mb-1 inline-flex items-center rounded-full bg-ink px-2.5 py-1 font-mono text-[13px] font-bold leading-none text-white">
           −{percent}%
         </span>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-ink/[0.08] pt-3 text-[13.5px] text-ink-3">
-        <span className="font-mono text-[13px] text-ink-2 [text-decoration:line-through] [text-decoration-color:rgba(32,27,21,0.35)] [text-decoration-thickness:2px]">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-2 border-ink/15 pt-3 text-[13.5px] text-sun-ink">
+        <span className="font-mono text-[13px] font-semibold [text-decoration:line-through] [text-decoration-color:rgba(32,27,21,0.5)] [text-decoration-thickness:2px]">
           {fmtRupiah(regular)}
         </span>
-        <span className="font-mono text-[12.5px] font-semibold text-ok">
+        <span className="font-mono text-[12.5px] font-bold">
           Hemat {fmtRupiah(regular - disc)}
         </span>
       </div>
@@ -526,7 +516,7 @@ function DiscHero({ regular, disc, percent }: { regular: number; disc: number; p
   );
 }
 
-/** Hero flash sale terjadwal (produk only-flash di luar sesi). */
+/** Hero flash sale terjadwal (produk only-flash di luar sesi) — outline menunggu. */
 function UpcomingHero({
   regular,
   flashPrice,
@@ -538,21 +528,16 @@ function UpcomingHero({
 }) {
   const pct = pctOff(regular, flashPrice);
   return (
-    <div className="grain relative mx-0 mb-4 mt-1 overflow-hidden rounded-3xl border border-line px-[22px] pb-[22px] pt-6 text-ink"
-      style={{
-        background:
-          "radial-gradient(130% 100% at 85% 0%, rgba(226,88,144,0.12) 0%, transparent 55%), linear-gradient(160deg, #fdf0e7 0%, #ffe8f0 100%)"
-      }}
-    >
-      <span aria-hidden className="pointer-events-none absolute -right-4 -top-5 text-ink opacity-[0.06] [&_svg]:h-[110px] [&_svg]:w-[110px]">
+    <div className="sticker grain relative mx-0 mb-4 mt-1 overflow-hidden rounded-[22px] bg-porcelain px-[22px] pb-[22px] pt-6 text-ink">
+      <span aria-hidden className="anim-float-y pointer-events-none absolute -right-5 -top-6 text-brand opacity-[0.14] [&_svg]:h-[112px] [&_svg]:w-[112px]">
         {Icon.bolt}
       </span>
       <span className="kicker text-[11px] text-ink-2">Harga Normal</span>
-      <div className="mt-2.5 font-mono text-[40px] font-bold leading-none tracking-[-0.02em] [font-variant-numeric:tabular-nums]">
+      <div className="mt-2.5 font-mono text-[42px] font-extrabold leading-none tracking-[-0.02em] [font-variant-numeric:tabular-nums]">
         {fmtRupiah(regular)}
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <span className="rounded-full border border-brand-line bg-white px-2.5 py-1 font-mono text-[12.5px] font-bold text-brand-ink">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="tilt-l sticker-sm rounded-full bg-sun px-2.5 py-1 font-mono text-[12.5px] font-bold text-ink">
           Flash {fmtRupiah(flashPrice)}
           {pct > 0 && ` · −${pct}%`}
         </span>
@@ -568,40 +553,40 @@ function UpcomingHero({
 function FlashHero({ flash, regular, remain }: { flash: FlashSale; regular: number; remain: number | null }) {
   const expired = remain !== null && remain <= 0;
   return (
-    <div
-      className="grain relative mb-4 mt-1 overflow-hidden rounded-3xl border border-brand-line px-[22px] pb-[22px] pt-6 text-ink"
-      style={{
-        background:
-          "radial-gradient(130% 100% at 85% 0%, rgba(255,255,255,0.6) 0%, transparent 50%), linear-gradient(160deg, #ffe3ee 0%, #ffd3e4 55%, #ffc6da 100%)"
-      }}
-    >
-      <span className="kicker inline-flex items-center gap-[7px] text-[11px] text-brand-deep">
-        <span className="inline-flex text-[#c98a04] [&_svg]:h-[15px] [&_svg]:w-[15px]">{Icon.bolt}</span>
+    <div className="sticker grain relative mb-4 mt-1 overflow-hidden rounded-[22px] bg-brand px-[22px] pb-[22px] pt-6 text-white">
+      <span aria-hidden className="anim-float-y pointer-events-none absolute -right-5 -top-6 text-white opacity-[0.14] [&_svg]:h-[112px] [&_svg]:w-[112px]">
+        {Icon.bolt}
+      </span>
+      <span className="kicker inline-flex items-center gap-[7px] text-[11px] text-white/90">
+        <span className="tilt-l inline-flex rounded-full border-2 border-ink bg-sun px-1.5 py-0.5 text-ink [&_svg]:h-[12px] [&_svg]:w-[12px]">{Icon.bolt}</span>
         Flash Sale Berlaku
       </span>
-      <div className="mt-2.5 flex flex-wrap items-end gap-x-3 gap-y-2 font-mono text-[40px] font-bold leading-[1.05] tracking-[-0.02em] text-brand-ink">
+      <div className="mt-2.5 flex flex-wrap items-end gap-x-3 gap-y-2 font-mono text-[42px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white [text-shadow:2px_2px_0_rgba(32,27,21,0.35)]">
         <span className="[font-variant-numeric:tabular-nums]">{fmtRupiah(flash.price)}</span>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-ink/[0.08] pt-3 text-[13.5px] text-ink-3">
-        <span className="font-mono text-[13px] text-ink-2 [text-decoration:line-through] [text-decoration-color:rgba(32,27,21,0.35)] [text-decoration-thickness:2px]">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-2 border-white/25 pt-3 text-[13.5px]">
+        <span className="font-mono text-[13px] font-semibold text-white/85 [text-decoration:line-through] [text-decoration-color:rgba(255,255,255,0.6)] [text-decoration-thickness:2px]">
           {fmtRupiah(regular)}
         </span>
-        <span className="inline-flex items-center rounded-full bg-brand px-2.5 py-1 font-mono text-[13px] font-bold leading-none text-white shadow-[0_4px_14px_-4px_rgba(198,61,121,0.6)]">
+        <span className="tilt-r inline-flex items-center rounded-full border-2 border-ink bg-sun px-2.5 py-1 font-mono text-[13px] font-bold leading-none text-ink">
           −{flash.discount_percent}%
         </span>
         {regular - flash.price > 0 && (
-          <span className="font-mono text-[12.5px] font-semibold text-ok">
+          <span className="font-mono text-[12.5px] font-bold text-white/90">
             Hemat {fmtRupiah(regular - flash.price)}
           </span>
         )}
       </div>
-      <div className="mt-4 hidden items-center gap-2 rounded-[14px] border border-brand-line bg-white/90 px-3.5 py-2.5 data-[show=true]:flex" data-show={!expired}>
-        <span className="shrink-0 text-brand [&_svg]:h-[17px] [&_svg]:w-[17px]">{Icon.clock}</span>
-        <span className="flex-1 font-mono text-[17px] font-bold tracking-[0.03em] text-brand-ink [font-variant-numeric:tabular-nums]">
+      <div
+        className="mt-4 hidden items-center gap-2 rounded-[14px] border-2 border-ink bg-sun px-3.5 py-2.5 text-ink data-[show=true]:flex"
+        data-show={!expired}
+      >
+        <span className="anim-pulse-flash shrink-0 [&_svg]:h-[17px] [&_svg]:w-[17px]">{Icon.clock}</span>
+        <span className="flex-1 font-mono text-[17px] font-bold tracking-[0.03em] [font-variant-numeric:tabular-nums]">
           {remain !== null && remain > 0 && (
             <>
               {fmtClock(remain)}
-              <span className="ml-1.5 font-sans text-[11.5px] font-medium tracking-[0.02em] text-ink-3">
+              <span className="ml-1.5 font-sans text-[11.5px] font-semibold tracking-[0.02em] text-sun-ink">
                 {remain >= 3_600_000 ? "jam" : "menit"} lagi
               </span>
             </>
@@ -616,9 +601,9 @@ function FlashHero({ flash, regular, remain }: { flash: FlashSale; regular: numb
 function SheetSkeleton() {
   return (
     <div className="flex flex-col">
-      <div className="skel mb-4 mt-1 h-[136px] rounded-3xl border-0" />
+      <div className="skel sticker mb-4 mt-1 h-[136px] rounded-[22px] border-2" />
       <div className="flex items-center gap-[15px] px-0.5 pb-[18px] pt-1">
-        <span className="skel h-[58px] w-[58px] rounded-[15px]" />
+        <span className="skel sticker-sm h-[58px] w-[58px] rounded-[15px]" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="skel h-[15px] w-[68%] rounded-md" />
           <span className="skel h-[11px] w-[44%] rounded-md" />

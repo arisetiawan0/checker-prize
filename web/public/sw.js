@@ -4,7 +4,7 @@
    - /api/*: tidak di-cache permanen (network saja) — harga harus segar
    Naikkan versi CACHE setiap rilis agar shell lama otomatis terhapus. */
 
-const CACHE = "beauty-price-v2";
+const CACHE = "beauty-price-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
