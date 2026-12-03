@@ -18,6 +18,9 @@
  *
  * Tab yang tidak ada di spreadsheet (mis. LT PRO tidak dipakai lagi) otomatis
  * dilewati — dicek via metadata spreadsheet, bukan ditebak dari error.
+ * Tab promo yang DISEMBUNYIKAN (hide sheet) juga dilewati: menyembunyikan tab
+ * = menonaktifkan promonya. API tetap mengembalikan isi tab tersembunyi, jadi
+ * tanpa cek ini staff melihat promo yang tidak tampil di spreadsheet.
  *
  * Semua tab diambil dalam SATU permintaan values:batchGet per refresh —
  * frekuensi refresh dibatasi cache TTL 45 dtk di catalog.ts.
@@ -112,7 +115,7 @@ const PROMO_RANGE_COLUMNS = "A1:H100000";
  * ranges yang dikirim. Master diambil dari tab promo utama saja (identik di
  * semua tab).
  */
-function buildRequestPlan(tabTitles: Map<PromoTab, string>) {
+function buildRequestPlan({ titles: tabTitles, hidden }: TabTitles) {
   const ranges: string[] = [];
   const plan: Array<{ kind: "promo"; spec: TabSpec } | { kind: "master" }> = [];
   for (const spec of TAB_SPECS) {
@@ -124,13 +127,16 @@ function buildRequestPlan(tabTitles: Map<PromoTab, string>) {
       console.info(`[sheets] tab "${tabName(spec.envName, spec.fallback)}" tidak ada — dilewati`);
       continue;
     }
+    if (hidden.has(spec.key)) {
+      console.info(`[sheets] tab "${title}" disembunyikan di spreadsheet — promonya dilewati`);
+      continue;
+    }
     ranges.push(`'${title}'!${PROMO_RANGE_COLUMNS}`);
     plan.push({ kind: "promo", spec });
   }
-  // master POS identik di semua tab — utamakan tab promo utama, fallback tab
-  // pertama yang ada (urutan TAB_SPECS adalah prioritas promo, bukan posisi master)
-  const masterTitle =
-    tabTitles.get("promo") ?? TAB_SPECS.map((s) => tabTitles.get(s.key)).find(Boolean);
+  // master POS identik di semua tab dan tetap valid walau tabnya disembunyikan.
+  // Hanya tab 8 kolom yang menaruh master di N:Q (tab ONLY* di L:O).
+  const masterTitle = tabTitles.get("promo") ?? tabTitles.get("promo-10");
   if (masterTitle) {
     ranges.push(`'${masterTitle}'!${MASTER_RANGE_COLUMNS}`);
     plan.push({ kind: "master" });
@@ -145,7 +151,8 @@ async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: Maste
 
   const token = await getAccessToken(email, privateKey);
 
-  // daftar tab aktual dari metadata — tab opsional yang hilang otomatis dilewati
+  // daftar tab aktual dari metadata — tab opsional yang hilang / tab yang
+  // disembunyikan otomatis dilewati
   const tabTitles = await fetchTabTitles(spreadsheetId, token);
 
   const { ranges, plan } = buildRequestPlan(tabTitles);
@@ -235,31 +242,42 @@ function applyPosPrice(promoRows: PromoRow[], masterRows: MasterRow[]): string[]
   return changed;
 }
 
+interface TabTitles {
+  /** key tab aplikasi → judul tab aktual (termasuk yang disembunyikan) */
+  titles: Map<PromoTab, string>;
+  /** tab yang di-hide di spreadsheet — promonya tidak dipakai */
+  hidden: Set<PromoTab>;
+}
+
 /**
  * Judul tab aktual (dinormalisasi) → key tab aplikasi. Dipakai untuk:
  * 1. melewati tab opsional yang tidak ada (mis. LT PRO di event Desember),
- * 2. mengarahkan SHEET_TAB_* ke judul tab yang benar sebelum batchGet.
+ * 2. melewati tab yang disembunyikan (mis. DISC 10% REGULER Desember),
+ * 3. mengarahkan SHEET_TAB_* ke judul tab yang benar sebelum batchGet.
  */
-async function fetchTabTitles(spreadsheetId: string, token: string): Promise<Map<PromoTab, string>> {
-  const url = `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`;
+async function fetchTabTitles(spreadsheetId: string, token: string): Promise<TabTitles> {
+  const url = `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties(title,hidden)`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) {
     throw new SheetsFetchError(
       `Sheets API (metadata) HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`
     );
   }
-  const data = (await res.json()) as { sheets?: Array<{ properties?: { title?: string } }> };
-  const titles = (data.sheets ?? [])
-    .map((s) => s.properties?.title ?? "")
-    .filter((t) => t.trim() !== "");
+  const data = (await res.json()) as { sheets?: Array<{ properties?: { title?: string; hidden?: boolean } }> };
+  const tabs = (data.sheets ?? [])
+    .map((s) => ({ title: s.properties?.title ?? "", hidden: s.properties?.hidden === true }))
+    .filter((t) => t.title.trim() !== "");
 
-  const map = new Map<PromoTab, string>();
+  const titles = new Map<PromoTab, string>();
+  const hidden = new Set<PromoTab>();
   for (const spec of TAB_SPECS) {
     const wanted = tabName(spec.envName, spec.fallback);
-    const found = titles.find((t) => t.trim().toLowerCase() === wanted.toLowerCase());
-    if (found) map.set(spec.key, found);
+    const found = tabs.find((t) => t.title.trim().toLowerCase() === wanted.toLowerCase());
+    if (!found) continue;
+    titles.set(spec.key, found.title);
+    if (found.hidden) hidden.add(spec.key);
   }
-  return map;
+  return { titles, hidden };
 }
 
 function normalizeKey(raw: string): string {
