@@ -11,6 +11,7 @@
  */
 
 import type { CatalogCache, PromoRow, MasterRow } from "./catalog";
+import { barcodeKey } from "./catalog-lookup";
 
 interface IndexedEntry {
   /** promo atau master; promo = true */
@@ -57,14 +58,17 @@ export function buildSearchIndex(catalog: CatalogCache): SearchIndex {
     }
   };
 
+  const promoKeys = new Set<string>();
   for (const promo of catalog.promo.values()) {
     const e = entryOf(true, promo.barcode, promo.nama);
     promoEntries.push(e);
     byBarcode.push(e);
     addTokens(e);
+    promoKeys.add(barcodeKey(promo.barcode));
   }
   for (const m of catalog.master.values()) {
-    if (catalog.promo.has(m.barcode.toLowerCase())) continue; // promo lebih dulu
+    // promo lebih dulu; nol depan diabaikan (master "041554522563" = promo "41554522563")
+    if (promoKeys.has(barcodeKey(m.barcode))) continue;
     const e = entryOf(false, m.barcode, m.nama);
     byBarcode.push(e);
     addTokens(e);

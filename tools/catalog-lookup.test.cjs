@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { findCatalogProduct } = require("../web/lib/catalog-lookup.ts");
+const { findCatalogProduct, barcodeKey } = require("../web/lib/catalog-lookup.ts");
 
 const barcode = "8901526631605";
 
@@ -110,4 +110,42 @@ test("unknown and empty codes do not resolve a product", () => {
   for (const code of ["", "   ", "999999", "8901526631606", "ASH", "63 1605"]) {
     assert.equal(findCatalogProduct(rows, code), null);
   }
+});
+
+test("barcodeKey strips leading zeros from numeric codes only", () => {
+  assert.equal(barcodeKey("0041554589528"), "41554589528");
+  assert.equal(barcodeKey(" 041554589528 "), "41554589528");
+  assert.equal(barcodeKey("0000"), "0");
+  assert.equal(barcodeKey("BK-0012"), "bk-0012");
+});
+
+test("a UPC-A stored with 12 digits resolves an EAN-13 scan with an extra leading zero", () => {
+  const promoRow = promo("041554419184");
+  const masterRow = master("041554419184");
+  assert.deepEqual(findCatalogProduct(catalog([promoRow], [masterRow]), "0041554419184"), {
+    promo: promoRow,
+    master: masterRow
+  });
+});
+
+test("a promo barcode that lost its leading zero still matches the scanned code", () => {
+  const promoRow = promo("41554522563");
+  const masterRow = master("041554522563");
+  assert.deepEqual(findCatalogProduct(catalog([promoRow], [masterRow]), "041554522563"), {
+    promo: promoRow,
+    master: masterRow
+  });
+});
+
+test("an exact barcode wins over a leading-zero variant", () => {
+  const plain = master("71249094303");
+  const padded = master("071249094303");
+  const rows = catalog([], [plain, padded]);
+  assert.equal(findCatalogProduct(rows, "071249094303").master, padded);
+  assert.equal(findCatalogProduct(rows, "71249094303").master, plain);
+});
+
+test("ambiguous leading-zero variants do not select a product", () => {
+  const rows = catalog([], [master("71249094303"), master("071249094303")]);
+  assert.equal(findCatalogProduct(rows, "0071249094303"), null);
 });

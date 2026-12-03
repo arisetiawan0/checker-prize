@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { staffOk, rateLimit, unauthorized } from "@/lib/auth";
 import { buildCatalogHeaders, getCatalog, buildSearchItem } from "@/lib/catalog";
 import { buildSearchIndex } from "@/lib/search-index";
+import { barcodeKey } from "@/lib/catalog-lookup";
 import type { SearchResultItem } from "@/lib/types";
 
 /**
@@ -41,9 +42,11 @@ export async function GET(req: NextRequest) {
 
   if (digitQuery) {
     // query barcode: scan cepat over barcode index (string compare murni)
+    const qKey = barcodeKey(q);
     for (const e of idx.byBarcode) {
       let score = -1;
-      if (e.barcode === q) score = 100;
+      // nol depan diabaikan: "041554522563" menemukan promo "41554522563"
+      if (e.barcode === q || (qKey.length >= 6 && barcodeKey(e.barcode) === qKey)) score = 100;
       else if (q.length >= 6 && e.barcode.endsWith(q)) score = 95;
       else if (e.promo && e.barcode.startsWith(q)) score = 90;
       else if (!e.promo && e.barcode.startsWith(q)) score = 70;

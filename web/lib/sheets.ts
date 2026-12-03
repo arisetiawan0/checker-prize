@@ -33,6 +33,7 @@
 
 import { createSign } from "node:crypto";
 import type { PromoRow, PromoTab, MasterRow } from "./catalog";
+import { barcodeKey } from "./catalog-lookup";
 import { EVENT_START_MS } from "./promo-config";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -152,6 +153,7 @@ async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: Maste
 
   const promoRows: PromoRow[] = [];
   const seen = new Set<string>();
+  const dupes: string[] = [];
   let masterRows: MasterRow[] = [];
 
   plan.forEach((entry, i) => {
@@ -165,11 +167,10 @@ async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: Maste
     const grid = values[i] ?? [];
     const parsed = parsePromoTab(grid, entry.spec.key);
     for (const row of parsed) {
-      const k = row.barcode.toLowerCase();
+      // nol depan diabaikan: "41554589528" dan "0041554589528" = produk sama
+      const k = barcodeKey(row.barcode);
       if (seen.has(k)) {
-        console.warn(
-          `[sheets] barcode duplikat antar-tab, baris pertama dipakai: ${row.barcode} (${entry.spec.key})`
-        );
+        dupes.push(`${row.barcode} (${entry.spec.key})`);
         continue;
       }
       seen.add(k);
@@ -177,8 +178,61 @@ async function loadCatalog(): Promise<{ promoRows: PromoRow[]; masterRows: Maste
     }
   });
 
+  // ringkas (bukan per baris): log Vercel memotong >256 baris per request
+  if (dupes.length > 0) {
+    console.warn(
+      `[sheets] ${dupes.length} barcode duplikat, baris tab prioritas lebih tinggi dipakai. ` +
+        `Dilewati: ${dupes.slice(0, 5).join(", ")}${dupes.length > 5 ? ", …" : ""}`
+    );
+  }
+
+  const posFixed = applyPosPrice(promoRows, masterRows);
+  if (posFixed.length > 0) {
+    console.warn(
+      `[sheets] ${posFixed.length} baris H. JUAL promo beda dgn HJual POS — pakai harga POS. ` +
+        `Contoh: ${posFixed.slice(0, 5).join(", ")}${posFixed.length > 5 ? ", …" : ""}`
+    );
+  }
+
   console.info(`[sheets] selesai: ${promoRows.length} baris promo, ${masterRows.length} master`);
   return { promoRows, masterRows };
+}
+
+/**
+ * H. JUAL di tab promo bisa basi (Desember: PONDS/DOVE/PANTENE di DISC 10%
+ * REGULER ~5% di bawah POS). Harga POS = yang ditagih kasir, jadi bila beda
+ * ≥ Rp1, harga jual diganti HJual master dan harga diskon dihitung ulang dari
+ * persen di spreadsheet. Selisih desimal ("Rp 55.000,30") diabaikan.
+ * Mengembalikan daftar "barcode lama→baru" untuk log.
+ */
+function applyPosPrice(promoRows: PromoRow[], masterRows: MasterRow[]): string[] {
+  const exact = new Map<string, MasterRow>();
+  // null = ambigu (master punya >1 kode yang cuma beda nol depan, mis. 71249094303 vs 071249094303)
+  const zeroless = new Map<string, MasterRow | null>();
+  for (const m of masterRows) {
+    const k = m.barcode.toLowerCase();
+    if (!exact.has(k)) exact.set(k, m);
+    const z = barcodeKey(m.barcode);
+    const prev = zeroless.get(z);
+    zeroless.set(z, prev === undefined || prev?.barcode.toLowerCase() === k ? m : null);
+  }
+
+  const changed: string[] = [];
+  for (const row of promoRows) {
+    const m = exact.get(row.barcode.toLowerCase()) ?? zeroless.get(barcodeKey(row.barcode)) ?? undefined;
+    if (!m) continue;
+    const pos = Math.round(m.harga_jual);
+    if (Math.abs(pos - row.harga_jual) < 1) continue;
+    changed.push(`${row.barcode} ${row.harga_jual}→${pos}`);
+    row.harga_jual = pos;
+    if (row.disc_reguler !== null && row.harga_reguler_diskon !== undefined) {
+      row.harga_reguler_diskon = hargaDiskon(pos, row.disc_reguler) ?? undefined;
+    }
+    if (row.disc_flash !== null && row.harga_flash_diskon !== undefined) {
+      row.harga_flash_diskon = hargaDiskon(pos, row.disc_flash) ?? undefined;
+    }
+  }
+  return changed;
 }
 
 /**
