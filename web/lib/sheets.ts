@@ -83,11 +83,22 @@ interface TabSpec {
   optional?: boolean;
 }
 
+/**
+ * Urutan TAB_SPECS = urutan PRIORITAS saat barcode sama muncul di >1 tab
+ * (spreadsheet Desember punya ~513 barcode lintas-tab dgn nilai beda).
+ * Tab paling spesifik menang:
+ *   1. ONLY DISC REGULER / ONLY FLASH SALE — persen khusus per kelompok brand
+ *      (mis. NIVEA 45%, PANTENE 30%) yang menimpa disc generik di tab lain
+ *   2. REGULER & FLASH SALE — paket reguler+flash utk brand flash terjadwal
+ *   3. DISC 10% REGULER — paling generik (baseline 10% + flash 20-35%),
+ *      dipakai hanya bila barcode tidak ada di tab lain
+ *   4. LT PRO — tier tanggal, tidak pernah tumpang-tindih
+ */
 const TAB_SPECS: TabSpec[] = [
-  { key: "promo", envName: "SHEET_TAB_PROMO", fallback: "REGULER & FLASH SALE" },
-  { key: "promo-10", envName: "SHEET_TAB_PROMO_10", fallback: "DISC 10% REGULER", optional: true },
   { key: "only-reguler", envName: "SHEET_TAB_ONLY_REGULER", fallback: "ONLY DISC REGULER" },
   { key: "only-flash", envName: "SHEET_TAB_ONLY_FLASH", fallback: "ONLY FLASH SALE" },
+  { key: "promo", envName: "SHEET_TAB_PROMO", fallback: "REGULER & FLASH SALE" },
+  { key: "promo-10", envName: "SHEET_TAB_PROMO_10", fallback: "DISC 10% REGULER", optional: true },
   { key: "lt-pro", envName: "SHEET_TAB_LT_PRO", fallback: "LT PRO", optional: true }
 ];
 
@@ -115,9 +126,12 @@ function buildRequestPlan(tabTitles: Map<PromoTab, string>) {
     ranges.push(`'${title}'!${PROMO_RANGE_COLUMNS}`);
     plan.push({ kind: "promo", spec });
   }
-  const mainTitle = tabTitles.get(TAB_SPECS[0].key);
-  if (mainTitle) {
-    ranges.push(`'${mainTitle}'!${MASTER_RANGE_COLUMNS}`);
+  // master POS identik di semua tab — utamakan tab promo utama, fallback tab
+  // pertama yang ada (urutan TAB_SPECS adalah prioritas promo, bukan posisi master)
+  const masterTitle =
+    tabTitles.get("promo") ?? TAB_SPECS.map((s) => tabTitles.get(s.key)).find(Boolean);
+  if (masterTitle) {
+    ranges.push(`'${masterTitle}'!${MASTER_RANGE_COLUMNS}`);
     plan.push({ kind: "master" });
   }
   return { ranges, plan };
