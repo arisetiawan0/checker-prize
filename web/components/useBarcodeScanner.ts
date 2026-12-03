@@ -11,6 +11,13 @@ const REPEAT_IGNORE_MS = 1400;
 const LUX_SAMPLE_MS = 1800;
 const LUX_DARK_THRESHOLD = 48; // rata-rata luminance 0-255; di bawah ini dianggap gelap
 const LUX_DARK_STREAK = 2; // butuh 2 sampel gelap berturut agar tidak false alarm
+// Chrome Android baru mengisi capability image-capture (torch dll) beberapa saat
+// setelah frame pertama — tidak ada event khusus, jadi polling sampai batas ini
+const CAPS_WAIT_MS = 1500;
+const CAPS_POLL_MS = 150;
+// kamera belakang yang terbukti punya senter (HP multi-kamera) — dipakai lagi saat start
+const TORCH_CAM_KEY = "beauty_torch_camera";
+const VIDEO_SIZE = { width: { ideal: 1280 }, height: { ideal: 720 } };
 
 interface BarcodeDetectorLike {
   detect(video: HTMLVideoElement): Promise<Array<{ rawValue: string }>>;
@@ -23,11 +30,92 @@ interface TrackCapsLike {
   exposureMode?: string[];
 }
 
+/* ---------- util kamera & senter ---------- */
+
+function isAndroid(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
+function readTorchCam(): string | null {
+  try {
+    return localStorage.getItem(TORCH_CAM_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeTorchCam(deviceId: string | null) {
+  try {
+    if (deviceId) localStorage.setItem(TORCH_CAM_KEY, deviceId);
+    else localStorage.removeItem(TORCH_CAM_KEY);
+  } catch {
+    /* mode privat / storage penuh — cukup tidak diingat */
+  }
+}
+
+function videoConstraints(deviceId?: string): MediaTrackConstraints {
+  return deviceId
+    ? { ...VIDEO_SIZE, deviceId: { exact: deviceId } }
+    : { ...VIDEO_SIZE, facingMode: { ideal: "environment" } };
+}
+
+/** true bila track melaporkan capability torch saat ini. */
+function hasTorchCap(track: MediaStreamTrack | null): boolean {
+  if (!track?.getCapabilities) return false;
+  try {
+    return (track.getCapabilities() as TrackCapsLike).torch === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tunggu frame pertama lalu polling capability torch sampai CAPS_WAIT_MS.
+ * Membaca getCapabilities() langsung setelah play() sering belum memuat torch
+ * di Chrome Android, sehingga senter dianggap tidak didukung.
+ */
+async function waitForTorchCap(video: HTMLVideoElement, track: MediaStreamTrack): Promise<boolean> {
+  if (video.readyState < 2) {
+    await new Promise<void>((resolve) => {
+      const done = () => resolve();
+      video.addEventListener("loadeddata", done, { once: true });
+      setTimeout(done, CAPS_WAIT_MS);
+    });
+  }
+  const until = Date.now() + CAPS_WAIT_MS;
+  while (track.readyState === "live") {
+    if (hasTorchCap(track)) return true;
+    if (Date.now() >= until) return false;
+    await new Promise((r) => setTimeout(r, CAPS_POLL_MS));
+  }
+  return false;
+}
+
+/**
+ * Kamera belakang lain di Android, urut "camera2 0", "camera2 2", … — kamera
+ * utama (yang punya flash) hampir selalu indeks terkecil. Label baru terisi
+ * setelah izin kamera diberikan.
+ */
+async function otherRearCameras(excludeId: string | undefined): Promise<string[]> {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const index = (label: string) => Number(/(\d+)/.exec(label)?.[1] ?? 99);
+  return devices
+    .filter((d) => d.kind === "videoinput" && d.deviceId && d.deviceId !== excludeId)
+    .filter((d) => /back|rear|environment|belakang/i.test(d.label))
+    .sort((a, b) => index(a.label) - index(b.label))
+    .map((d) => d.deviceId);
+}
+
 /**
  * Hook scan barcode: BarcodeDetector bila tersedia (Chrome Android/desktop),
  * fallback @zxing/browser via CDN (Safari iOS). HTTPS/localhost wajib untuk kamera.
  * Senter hanya didukung Chrome Android dkk — iOS Safari tidak punya API torch,
  * jadi toggleTorch memakai TorchResult agar UI bisa memberi umpan balik.
+ *
+ * Chrome Android: HP multi-kamera kadang membuka kamera wide-angle tanpa flash
+ * untuk facingMode "environment". Bila senter ditekan dan kamera aktif tidak
+ * punya torch, hook mencoba kamera belakang lain lalu mengingat yang berhasil.
  */
 export function useBarcodeScanner(onDetected: (code: string) => void) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -42,6 +130,9 @@ export function useBarcodeScanner(onDetected: (code: string) => void) {
   const zxingRef = useRef<{ reset: () => void } | null>(null);
   const lastCodeRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const torchOnRef = useRef(false);
+  const torchBusyRef = useRef(false);
+  /** naik tiap start/stop — operasi async kamera yang basi tidak boleh menimpa state */
+  const sessionRef = useRef(0);
   const darkStreakRef = useRef(0);
   const onDetectedRef = useRef(onDetected);
   onDetectedRef.current = onDetected;
@@ -54,6 +145,7 @@ export function useBarcodeScanner(onDetected: (code: string) => void) {
   }, []);
 
   const stop = useCallback(() => {
+    sessionRef.current += 1;
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -100,18 +192,84 @@ export function useBarcodeScanner(onDetected: (code: string) => void) {
     }
   }, []);
 
-  /** Senter didukung hanya bila browser melaporkan capability `torch` (Chrome Android). */
-  const torchSupportedFor = useCallback((track: MediaStreamTrack | null): boolean => {
-    if (!track) return false;
-    const supported = navigator.mediaDevices?.getSupportedConstraints?.() as Partial<Record<string, boolean>> | undefined;
-    if (supported && !supported.torch) return false;
-    if (!track.getCapabilities) return false;
+  /** Pasang stream ke <video> dan jadikan track aktif (dipakai saat start & ganti kamera). */
+  const attachStream = useCallback(async (video: HTMLVideoElement, stream: MediaStream) => {
+    streamRef.current = stream;
+    trackRef.current = stream.getVideoTracks()[0] ?? null;
+    video.srcObject = stream;
+    video.setAttribute("playsinline", "true");
     try {
-      return (track.getCapabilities() as TrackCapsLike).torch === true;
+      await video.play();
     } catch {
-      return false;
+      /* autoplay guard */
     }
   }, []);
+
+  /**
+   * Status senter setelah capability sempat dimuat: true = siap, false = tidak
+   * ada harapan, null = kamera ini tanpa flash tapi masih ada kamera belakang
+   * lain yang bisa dicoba saat tombol senter ditekan (Android).
+   */
+  const refreshTorchSupport = useCallback(async (video: HTMLVideoElement, track: MediaStreamTrack) => {
+    const session = sessionRef.current;
+    const ok = await waitForTorchCap(video, track);
+    if (session !== sessionRef.current || trackRef.current !== track) return;
+    if (ok) {
+      setTorchSupported(true);
+      return;
+    }
+    const others = isAndroid() ? await otherRearCameras(track.getSettings().deviceId).catch(() => []) : [];
+    if (session !== sessionRef.current || trackRef.current !== track) return;
+    setTorchSupported(others.length > 0 ? null : false);
+  }, []);
+
+  /**
+   * Cari kamera belakang lain yang punya senter (Android multi-kamera). Kamera
+   * aktif dilepas dulu karena Android umumnya tak bisa membuka 2 kamera
+   * sekaligus; bila tidak ada yang cocok, kamera semula dibuka lagi.
+   * Mengembalikan track baru yang punya torch, atau null.
+   */
+  const switchToTorchCamera = useCallback(
+    async (video: HTMLVideoElement, current: MediaStreamTrack): Promise<MediaStreamTrack | null> => {
+      const session = sessionRef.current;
+      const currentId = current.getSettings().deviceId;
+      const candidates = await otherRearCameras(currentId).catch(() => [] as string[]);
+      if (!candidates.length || session !== sessionRef.current) return null;
+
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      for (const id of candidates) {
+        let stream: MediaStream | null = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(id), audio: false });
+          if (session === sessionRef.current) {
+            await attachStream(video, stream);
+            const track = trackRef.current;
+            if (track && (await waitForTorchCap(video, track)) && session === sessionRef.current) {
+              writeTorchCam(id);
+              void applyOptimalTrackSettings(track);
+              return track;
+            }
+          }
+        } catch {
+          /* kamera ini gagal dibuka — coba kandidat berikutnya */
+        }
+        // kamera ini tanpa senter, atau scanner sudah ditutup → lepas kamera
+        stream?.getTracks().forEach((t) => t.stop());
+        if (session !== sessionRef.current) return null;
+      }
+
+      // tidak ada kamera bersenter → kembalikan kamera semula agar scan tetap jalan
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(currentId), audio: false });
+        await attachStream(video, stream);
+        void applyOptimalTrackSettings(trackRef.current);
+      } catch {
+        setStatus("error");
+      }
+      return null;
+    },
+    [attachStream, applyOptimalTrackSettings]
+  );
 
   const start = useCallback(async () => {
     const video = videoRef.current;
@@ -123,22 +281,23 @@ export function useBarcodeScanner(onDetected: (code: string) => void) {
     }
 
     setStatus("starting");
+    sessionRef.current += 1;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
-      streamRef.current = stream;
-      video.srcObject = stream;
-      video.setAttribute("playsinline", "true");
+      // Android: pakai lagi kamera belakang yang terbukti punya senter
+      const saved = isAndroid() ? readTorchCam() : null;
+      let stream: MediaStream;
       try {
-        await video.play();
-      } catch {
-        /* autoplay guard */
+        stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(saved ?? undefined), audio: false });
+      } catch (err) {
+        if (!saved) throw err;
+        writeTorchCam(null); // kamera tersimpan sudah tidak ada / berubah id
+        stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: false });
       }
-      trackRef.current = stream.getVideoTracks()[0] ?? null;
-      setTorchSupported(torchSupportedFor(trackRef.current));
-      void applyOptimalTrackSettings(trackRef.current);
+      await attachStream(video, stream);
+      const track = trackRef.current;
+      setTorchSupported(hasTorchCap(track) ? true : null);
+      if (track) void refreshTorchSupport(video, track);
+      void applyOptimalTrackSettings(track);
     } catch (err) {
       setStatus(err instanceof DOMException && err.name === "NotAllowedError" ? "denied" : "error");
       return;
@@ -181,21 +340,37 @@ export function useBarcodeScanner(onDetected: (code: string) => void) {
     } catch {
       setStatus("unsupported");
     }
-  }, [handle, status, torchSupportedFor, applyOptimalTrackSettings]);
+  }, [handle, status, attachStream, refreshTorchSupport, applyOptimalTrackSettings]);
 
   const toggleTorch = useCallback(async (): Promise<TorchResult> => {
-    const track = trackRef.current;
-    if (!track || !torchSupportedFor(track)) return "unsupported";
+    const video = videoRef.current;
+    let track = trackRef.current;
+    if (!video || !track) return "unsupported";
+    if (torchBusyRef.current) return torchOnRef.current ? "on" : "off"; // tap ganda saat mencari kamera
     const next = !torchOnRef.current;
+    torchBusyRef.current = true;
     try {
+      if (next && !hasTorchCap(track)) {
+        // capability mungkin belum dimuat; bila tetap tidak ada, coba kamera belakang lain
+        if (!(await waitForTorchCap(video, track))) {
+          track = isAndroid() ? await switchToTorchCamera(video, track) : null;
+          if (!track) {
+            setTorchSupported(false);
+            return "unsupported";
+          }
+        }
+        setTorchSupported(true);
+      }
       await track.applyConstraints({ advanced: [{ torch: next }] } as unknown as MediaTrackConstraints);
       torchOnRef.current = next;
       setTorchOn(next);
       return next ? "on" : "off";
     } catch {
       return "failed";
+    } finally {
+      torchBusyRef.current = false;
     }
-  }, [torchSupportedFor]);
+  }, [switchToTorchCamera]);
 
   // pengukur cahaya: selama kamera berjalan, sampel frame ke kanvas 32px tiap ~2 dtk;
   // dua sampel gelap berturut → lowLight aktif (UI menyarankan senter)

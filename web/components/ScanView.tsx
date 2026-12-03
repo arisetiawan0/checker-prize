@@ -50,7 +50,14 @@ export function ScanView({ active, syncHHMM, online, historyCount, onCode, onOpe
   const handleTorch = useCallback(async () => {
     const res = await toggleTorch();
     if (res === "unsupported") {
-      onToastRef.current?.("info", "Senter tidak didukung browser ini (umumnya di iPhone) — gunakan senter bawaan HP dari Pusat Kontrol", 4600);
+      const android = /Android/i.test(navigator.userAgent);
+      onToastRef.current?.(
+        "info",
+        android
+          ? "Kamera HP ini tidak membuka senter untuk browser — gunakan senter bawaan HP dari panel notifikasi"
+          : "Senter tidak didukung browser ini (umumnya di iPhone) — gunakan senter bawaan HP dari Pusat Kontrol",
+        4600
+      );
     } else if (res === "failed") {
       onToastRef.current?.("err", "Senter gagal menyala — coba tekan lagi", 3600);
     }
